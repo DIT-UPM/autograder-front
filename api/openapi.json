@@ -1,0 +1,3456 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "auto-grader",
+    "description": "\nGrades Python assignments on your own server and records the scores in Classroom 50, without\nGitHub Actions. One deployment serves several subjects, each a GitHub organization with its own\nClassroom 50 (`GET /organizations`).\n\n1. Bring in the assignments declared in an organization's Classroom 50 with\n   `POST /organizations/{organization}/assignments/sync`, or add one by hand with\n   `PUT /organizations/{organization}/classrooms/{classroom}/assignments/{assignment}`.\n2. Grade on request with `POST .../assignments/{assignment}/grade`, or turn on push watching\n   (off by default) with `PUT .../assignments/{assignment}/watch` to grade every push.\n3. Follow the jobs with `GET /jobs`. Scores reach Classroom 50 in batches.\n\nEvery endpoint except `/`, `/health` and `/session` needs the API token (press **Authorize**)\nor the session cookie of `POST /session`.\n\nErrors are `{\"code\", \"message\", \"params\"}`: `code` is machine-readable, `message` is English.\n",
+    "version": "0.2.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "default"
+        ],
+        "summary": "Service information",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Root  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "default"
+        ],
+        "summary": "Service health",
+        "description": "Does not need the API token.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "The current session",
+        "description": "`unauthorized` if there is none or it expired.",
+        "operationId": "current_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Log in",
+        "description": "Exchanges the administrator secret for a session cookie (`HttpOnly`, `Secure`, `SameSite=Strict`). With the cookie, requests that change something must also send `X-Requested-With: autograder`. After 5 wrong secrets in 15 minutes, logins from the same address are refused for a while (`too_many_attempts`, with `Retry-After`).",
+        "operationId": "login_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Log out",
+        "operationId": "logout_session_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/organizations": {
+      "get": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "The organizations this deployment serves",
+        "description": "One per subject, from the deployment's settings (`GITHUB_ORGANIZATIONS`). Whether each token works is checked every few minutes; `refresh` checks now.",
+        "operationId": "list_organizations_organizations_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Check the tokens now.",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "Check the tokens now."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizationOut"
+                  },
+                  "title": "Response List Organizations Organizations Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/organizations/{organization}/classrooms": {
+      "get": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Classrooms declared in the organization's Classroom 50",
+        "operationId": "list_classrooms_organizations__organization__classrooms_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response List Classrooms Organizations  Organization  Classrooms Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/organizations/{organization}/assignments": {
+      "get": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "List the organization's assignments graded by this service",
+        "operationId": "list_assignments_organizations__organization__assignments_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          },
+          {
+            "name": "classroom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this classroom.",
+              "title": "Classroom"
+            },
+            "description": "Only this classroom."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignmentOut"
+                  },
+                  "title": "Response List Assignments Organizations  Organization  Assignments Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/organizations/{organization}/assignments/sync": {
+      "post": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Sync the assignments with Classroom 50",
+        "description": "Reads the assignments declared in Classroom 50 and brings the service in line: adds the gradable ones it does not have (individual, with a template and with \"Do not use the built-in autograder\"), with watching off; updates those whose template or branch changed, keeping their hidden tests and watch settings; and reports the ones Classroom 50 no longer has, removing them only with `remove_missing`. Use `dry_run` to see the changes first.",
+        "operationId": "sync_assignments_organizations__organization__assignments_sync_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SyncItemOut"
+                  },
+                  "title": "Response Sync Assignments Organizations  Organization  Assignments Sync Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/organizations/{organization}/classrooms/{classroom}/assignments/{assignment}": {
+      "get": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Get an assignment",
+        "operationId": "get_assignment_organizations__organization__classrooms__classroom__assignments__assignment__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classroom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Add or update an assignment",
+        "description": "`classroom` and `assignment` are the Classroom 50 slugs. Before saving, the service checks that the assignment exists in Classroom 50 and is individual, and that the template's tests load. It warns if the assignment still uses the Classroom 50 autograder (every push would spend Actions minutes). Watching and hidden tests are kept when the assignment is updated.",
+        "operationId": "put_assignment_organizations__organization__classrooms__classroom__assignments__assignment__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classroom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignmentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Stop grading an assignment",
+        "description": "Removes it from this service, with its hidden tests and watch state. Its grading history and the scores already in Classroom 50 are kept.",
+        "operationId": "delete_assignment_organizations__organization__classrooms__classroom__assignments__assignment__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classroom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/organizations/{organization}/classrooms/{classroom}/assignments/{assignment}/watch": {
+      "put": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Turn push watching on or off",
+        "description": "With watching on, every push of every student is graded automatically, checking for new pushes every `interval_seconds`. With it off, submissions are only graded when asked through `POST .../grade`.",
+        "operationId": "set_watch_organizations__organization__classrooms__classroom__assignments__assignment__watch_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classroom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/organizations/{organization}/classrooms/{classroom}/assignments/{assignment}/watch/run": {
+      "post": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Check for new pushes now",
+        "description": "One watch round right now, even if watching is off. Returns how many submissions were queued.",
+        "operationId": "run_watch_organizations__organization__classrooms__classroom__assignments__assignment__watch_run_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classroom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Run Watch Organizations  Organization  Classrooms  Classroom  Assignments  Assignment  Watch Run Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/organizations/{organization}/classrooms/{classroom}/assignments/{assignment}/hidden-tests": {
+      "get": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Get the hidden tests",
+        "operationId": "get_hidden_tests_organizations__organization__classrooms__classroom__assignments__assignment__hidden_tests_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classroom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenTestsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Replace the hidden tests",
+        "description": "Tests only the grader runs. Students run the visible ones (`.grader/tests.json`) with `check.py`; the grader runs the visible ones and these. Already graded submissions are graded again on the next request, because the tests changed.",
+        "operationId": "put_hidden_tests_organizations__organization__classrooms__classroom__assignments__assignment__hidden_tests_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classroom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HiddenTestsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenTestsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Remove the hidden tests",
+        "operationId": "delete_hidden_tests_organizations__organization__classrooms__classroom__assignments__assignment__hidden_tests_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classroom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/organizations/{organization}/classrooms/{classroom}/assignments/{assignment}/students": {
+      "get": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Students who accepted the assignment",
+        "description": "From the student repositories in the organization, most recent push first.",
+        "operationId": "list_students_organizations__organization__classrooms__classroom__assignments__assignment__students_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classroom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudentOut"
+                  },
+                  "title": "Response List Students Organizations  Organization  Classrooms  Classroom  Assignments  Assignment  Students Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/organizations/{organization}/classrooms/{classroom}/assignments/{assignment}/grade": {
+      "post": {
+        "tags": [
+          "grading"
+        ],
+        "summary": "Grade submissions",
+        "description": "Queues one job per student and returns at once; follow them with `GET /jobs`. A commit already graded with the same tests is not graded again (the job ends as `already graded`) unless `force` is set, which also goes to the audit log. Scores are written to Classroom 50 in batches; `POST /scores/save` writes them right away.",
+        "operationId": "grade_organizations__organization__classrooms__classroom__assignments__assignment__grade_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "classroom",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A GitHub organization this deployment serves (`GET /organizations`).",
+              "examples": [
+                "my-subject-2026"
+              ],
+              "title": "Organization"
+            },
+            "description": "A GitHub organization this deployment serves (`GET /organizations`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/jobs": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Grading jobs, newest first",
+        "operationId": "list_jobs_jobs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization"
+            }
+          },
+          {
+            "name": "classroom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Classroom"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assignment"
+            }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "GitHub username",
+              "title": "User"
+            },
+            "description": "GitHub username"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "queued",
+                    "grading",
+                    "done",
+                    "error"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobOut"
+                  },
+                  "title": "Response List Jobs Jobs Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "One grading job",
+        "operationId": "get_job_jobs__job_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/scores/pending": {
+      "get": {
+        "tags": [
+          "scores"
+        ],
+        "summary": "Scores not yet written to Classroom 50",
+        "operationId": "pending_scores_pending_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingScoreOut"
+                  },
+                  "title": "Response Pending Scores Pending Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/scores/save": {
+      "post": {
+        "tags": [
+          "scores"
+        ],
+        "summary": "Write the pending scores to Classroom 50 now",
+        "description": "Every organization's. One commit per classroom, with `[skip ci]` so that it does not trigger Classroom 50's publish-pages workflow. One organization failing does not stop the others: its scores stay pending and the error says which.",
+        "operationId": "save_scores_save_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedScoreOut"
+                  },
+                  "type": "array",
+                  "title": "Response Save Scores Save Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/audit": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Sensitive actions, newest first",
+        "operationId": "list_audit_audit_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntryOut"
+                  },
+                  "title": "Response List Audit Audit Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AssignmentIn": {
+        "properties": {
+          "template": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+            "title": "Template",
+            "description": "Assignment repository, as `organization/repository`. The grader reads the visible tests from its `.grader/` folder.",
+            "examples": [
+              "my-org/my-assignment"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "Branch, tag or commit of the template to read the tests from.",
+            "default": "main"
+          },
+          "publish_release": {
+            "type": "boolean",
+            "title": "Publish Release",
+            "description": "Publish a Release with the result in the student's repository.",
+            "default": true
+          },
+          "save_score": {
+            "type": "boolean",
+            "title": "Save Score",
+            "description": "Write the score to Classroom 50.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "template"
+        ],
+        "title": "AssignmentIn"
+      },
+      "AssignmentOut": {
+        "properties": {
+          "organization": {
+            "type": "string",
+            "title": "Organization",
+            "examples": [
+              "my-subject-2026"
+            ]
+          },
+          "classroom": {
+            "type": "string",
+            "title": "Classroom",
+            "examples": [
+              "grupo-test"
+            ]
+          },
+          "assignment": {
+            "type": "string",
+            "title": "Assignment",
+            "examples": [
+              "example"
+            ]
+          },
+          "template": {
+            "type": "string",
+            "title": "Template"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "publish_release": {
+            "type": "boolean",
+            "title": "Publish Release"
+          },
+          "save_score": {
+            "type": "boolean",
+            "title": "Save Score"
+          },
+          "hidden_tests": {
+            "type": "integer",
+            "title": "Hidden Tests",
+            "description": "Number of hidden tests."
+          },
+          "watch": {
+            "$ref": "#/components/schemas/WatchOut"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Problems found when saving the assignment."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization",
+          "classroom",
+          "assignment",
+          "template",
+          "ref",
+          "publish_release",
+          "save_score",
+          "hidden_tests",
+          "watch",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AssignmentOut"
+      },
+      "AuditEntryOut": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "hidden_tests_set",
+              "hidden_tests_removed",
+              "assignment_removed",
+              "grading_forced"
+            ],
+            "title": "Action"
+          },
+          "organization": {
+            "type": "string",
+            "title": "Organization"
+          },
+          "classroom": {
+            "type": "string",
+            "title": "Classroom"
+          },
+          "assignment": {
+            "type": "string",
+            "title": "Assignment"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details",
+            "description": "What changed: counts, names and options. Never a hidden test's input or expected output."
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "action",
+          "organization",
+          "classroom",
+          "assignment"
+        ],
+        "title": "AuditEntryOut"
+      },
+      "ErrorOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Machine-readable error code.",
+            "examples": [
+              "assignment_not_configured"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "What went wrong, in English."
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params",
+            "description": "Values the message refers to."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorOut",
+        "description": "Every error response. Translate by `code`; `message` is the English fallback."
+      },
+      "GradeRequest": {
+        "properties": {
+          "students": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Students",
+            "description": "GitHub usernames. Leave it out to grade every student who accepted the assignment.",
+            "examples": [
+              [
+                "ana",
+                "luis"
+              ]
+            ]
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Grade the latest commit before this date (what was submitted on time), instead of the latest one.",
+            "examples": [
+              "2026-11-15T22:59:00Z"
+            ]
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force",
+            "description": "Grade even if that commit was already graded with the same tests, and overwrite scores a teacher entered by hand on the Classroom 50 web.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "GradeRequest"
+      },
+      "GradeResponse": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Jobs",
+            "description": "Ids of the queued jobs."
+          },
+          "students": {
+            "type": "integer",
+            "title": "Students",
+            "description": "Students the request covered."
+          },
+          "already_queued": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Already Queued",
+            "description": "Students who already had a job waiting: it was not queued twice."
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobs",
+          "students",
+          "already_queued"
+        ],
+        "title": "GradeResponse"
+      },
+      "HealthOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status"
+          },
+          "database": {
+            "type": "boolean",
+            "title": "Database"
+          },
+          "sandbox_image": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sandbox Image",
+            "description": "Whether the sandbox image exists (null: Docker not reachable)."
+          },
+          "organizations": {
+            "type": "integer",
+            "title": "Organizations",
+            "description": "Organizations this deployment serves."
+          },
+          "organizations_failing": {
+            "type": "integer",
+            "title": "Organizations Failing",
+            "description": "Organizations whose token does not work, as last checked (`GET /organizations` says which)."
+          },
+          "queued": {
+            "type": "integer",
+            "title": "Queued"
+          },
+          "grading": {
+            "type": "integer",
+            "title": "Grading"
+          },
+          "pending_scores": {
+            "type": "integer",
+            "title": "Pending Scores"
+          },
+          "watched_assignments": {
+            "type": "integer",
+            "title": "Watched Assignments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database",
+          "organizations",
+          "organizations_failing",
+          "queued",
+          "grading",
+          "pending_scores",
+          "watched_assignments"
+        ],
+        "title": "HealthOut"
+      },
+      "HiddenTestsIn": {
+        "properties": {
+          "tests": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Tests",
+            "description": "Tests only the grader runs, in the Classroom 50 format (the same as `.grader/tests.json`). They are added to the visible ones and run in a sandbox of their own. Types: `io`, `run` and `function` (calls a function of the student with `args` and compares the value returned with `expected`, within `tolerance`); not `python`, because student code runs inside pytest and can change its result. `input` and `expected` go inline: `input-file` and `expected-file` are not supported. Students see in their Release whether each hidden test passed, but not its input, expected output or their own output.",
+            "examples": [
+              [
+                {
+                  "comparison": "included",
+                  "expected": "Hola, Marta.",
+                  "input": "Marta\n",
+                  "name": "Exercise 1 · hidden case 1",
+                  "points": 1,
+                  "run": "python exercise_01_greeting.py",
+                  "timeout": 10,
+                  "type": "io"
+                },
+                {
+                  "args": [
+                    37.5
+                  ],
+                  "expected": 99.5,
+                  "function": "celsius_to_fahrenheit",
+                  "name": "Exercise 3 · hidden case 1",
+                  "points": 1,
+                  "run": "exercise_03_temperature.py",
+                  "tolerance": 1e-9,
+                  "type": "function"
+                }
+              ]
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "tests"
+        ],
+        "title": "HiddenTestsIn"
+      },
+      "HiddenTestsOut": {
+        "properties": {
+          "tests": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Tests"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points",
+            "description": "Total points of the hidden tests."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tests",
+          "points"
+        ],
+        "title": "HiddenTestsOut"
+      },
+      "JobOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "organization": {
+            "type": "string",
+            "title": "Organization"
+          },
+          "classroom": {
+            "type": "string",
+            "title": "Classroom"
+          },
+          "assignment": {
+            "type": "string",
+            "title": "Assignment"
+          },
+          "user": {
+            "type": "string",
+            "title": "User"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "api",
+              "watch"
+            ],
+            "title": "Source",
+            "description": "Who asked for it: the API or the push watcher."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "grading",
+              "done",
+              "error"
+            ],
+            "title": "Status"
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome",
+            "description": "`graded`, or `already graded` if that commit had been graded with the same tests."
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "max_points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Points"
+          },
+          "late": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late"
+          },
+          "release_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Url"
+          },
+          "tests": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TestOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tests"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organization",
+          "classroom",
+          "assignment",
+          "user",
+          "source",
+          "status",
+          "force",
+          "created_at"
+        ],
+        "title": "JobOut"
+      },
+      "LoginIn": {
+        "properties": {
+          "secret": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Secret",
+            "description": "The deployment's administrator secret (GRADER_API_TOKEN)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "secret"
+        ],
+        "title": "LoginIn"
+      },
+      "OrganizationOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "GitHub organization (one per subject).",
+            "examples": [
+              "my-subject-2026"
+            ]
+          },
+          "reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reachable",
+            "description": "Whether its token can read its Classroom 50 configuration (null: not checked yet)."
+          },
+          "error": {
+            "type": "string",
+            "title": "Error",
+            "description": "Why it cannot be reached.",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "reachable"
+        ],
+        "title": "OrganizationOut"
+      },
+      "PendingScoreOut": {
+        "properties": {
+          "organization": {
+            "type": "string",
+            "title": "Organization"
+          },
+          "classroom": {
+            "type": "string",
+            "title": "Classroom"
+          },
+          "assignment": {
+            "type": "string",
+            "title": "Assignment"
+          },
+          "user": {
+            "type": "string",
+            "title": "User"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "max_score": {
+            "type": "integer",
+            "title": "Max Score"
+          },
+          "graded_at": {
+            "type": "string",
+            "title": "Graded At"
+          },
+          "queued_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Queued At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization",
+          "classroom",
+          "assignment",
+          "user",
+          "score",
+          "max_score",
+          "graded_at",
+          "queued_at"
+        ],
+        "title": "PendingScoreOut"
+      },
+      "SavedScoreOut": {
+        "properties": {
+          "organization": {
+            "type": "string",
+            "title": "Organization"
+          },
+          "classroom": {
+            "type": "string",
+            "title": "Classroom"
+          },
+          "assignment": {
+            "type": "string",
+            "title": "Assignment"
+          },
+          "user": {
+            "type": "string",
+            "title": "User"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "new",
+              "updated",
+              "kept"
+            ],
+            "title": "Result",
+            "description": "`kept`: the student has a score a teacher entered by hand on the web, and it was not overwritten."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization",
+          "classroom",
+          "assignment",
+          "user",
+          "result"
+        ],
+        "title": "SavedScoreOut"
+      },
+      "SessionOut": {
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "description": "When the session ends: log in again then."
+          }
+        },
+        "type": "object",
+        "required": [
+          "expires_at"
+        ],
+        "title": "SessionOut"
+      },
+      "StudentOut": {
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "User",
+            "description": "GitHub username.",
+            "examples": [
+              "ana"
+            ]
+          },
+          "repo": {
+            "type": "string",
+            "title": "Repo",
+            "examples": [
+              "grupo-test-example-ana"
+            ]
+          },
+          "pushed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pushed At",
+            "description": "Last push to the repository."
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "repo"
+        ],
+        "title": "StudentOut"
+      },
+      "SyncItemOut": {
+        "properties": {
+          "classroom": {
+            "type": "string",
+            "title": "Classroom"
+          },
+          "assignment": {
+            "type": "string",
+            "title": "Assignment"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "added",
+              "updated",
+              "unchanged",
+              "skipped",
+              "missing",
+              "removed"
+            ],
+            "title": "Action",
+            "description": "`skipped`: declared in Classroom 50 but not gradable here (`reason` says why). `missing`: configured here but not gradable in Classroom 50 any more; kept unless `remove_missing`."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "classroom",
+          "assignment",
+          "action"
+        ],
+        "title": "SyncItemOut"
+      },
+      "SyncRequest": {
+        "properties": {
+          "classroom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classroom",
+            "description": "Only this classroom. Leave it out to sync every classroom.",
+            "examples": [
+              "grupo-test"
+            ]
+          },
+          "remove_missing": {
+            "type": "boolean",
+            "title": "Remove Missing",
+            "description": "Remove the assignments that Classroom 50 no longer has or that are no longer gradable. Their hidden tests are removed with them.",
+            "default": false
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Only report what would change.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "SyncRequest"
+      },
+      "TestOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "max_points": {
+            "type": "integer",
+            "title": "Max Points"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "passed",
+          "points",
+          "max_points"
+        ],
+        "title": "TestOut"
+      },
+      "WatchIn": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Grade every push automatically. Off by default: submissions are only graded when asked through `POST .../grade`.",
+            "default": false
+          },
+          "interval_seconds": {
+            "type": "integer",
+            "maximum": 86400,
+            "minimum": 30,
+            "title": "Interval Seconds",
+            "description": "How often to check for new pushes.",
+            "default": 120
+          }
+        },
+        "type": "object",
+        "title": "WatchIn"
+      },
+      "WatchOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "interval_seconds": {
+            "type": "integer",
+            "title": "Interval Seconds"
+          },
+          "last_round_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Round At",
+            "description": "When pushes were last checked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "interval_seconds"
+        ],
+        "title": "WatchOut"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyCookie": {
+        "type": "apiKey",
+        "description": "The session of the web front end (POST /session)",
+        "in": "cookie",
+        "name": "autograder_session"
+      },
+      "HTTPBearer": {
+        "type": "http",
+        "description": "The service's GRADER_API_TOKEN",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "default",
+      "description": "Service information and health."
+    },
+    {
+      "name": "session",
+      "description": "Logging in from the web front end: the administrator secret is exchanged for a session cookie."
+    },
+    {
+      "name": "organizations",
+      "description": "The GitHub organizations (one per subject) this deployment serves, whether their tokens work, and their classrooms."
+    },
+    {
+      "name": "assignments",
+      "description": "Classroom 50 assignments graded by this service, their hidden tests and whether every push is graded automatically."
+    },
+    {
+      "name": "grading",
+      "description": "Ask for submissions to be graded."
+    },
+    {
+      "name": "jobs",
+      "description": "The grading queue and its history."
+    },
+    {
+      "name": "scores",
+      "description": "Scores graded but not yet written to Classroom 50 (they are written in batches, one commit per classroom)."
+    },
+    {
+      "name": "audit",
+      "description": "Sensitive actions: hidden test changes, removed assignments and forced grading, with when they happened."
+    }
+  ]
+}

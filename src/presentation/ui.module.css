@@ -1,0 +1,173 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+.page {
+  display: grid;
+  gap: var(--gap);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+
+.form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.9rem;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.primary {
+  composes: button;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.danger {
+  composes: button;
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.table th {
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.85em;
+  background: var(--info-bg);
+  white-space: nowrap;
+}
+
+.ok {
+  composes: badge;
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.warn {
+  composes: badge;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.bad {
+  composes: badge;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.alert {
+  border-radius: var(--radius);
+  padding: 0.6rem 0.9rem;
+  background: var(--danger-bg);
+  color: var(--danger);
+  white-space: pre-line;
+}
+
+.notice {
+  border-radius: var(--radius);
+  padding: 0.6rem 0.9rem;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.success {
+  border-radius: var(--radius);
+  padding: 0.6rem 0.9rem;
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.dl dt {
+  color: var(--muted);
+}
+
+.dl dd {
+  margin: 0;
+}
+
+.editor {
+  width: 100%;
+  min-height: 18rem;
+  resize: vertical;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.9em;
+  margin-bottom: 0.25rem;
+}
