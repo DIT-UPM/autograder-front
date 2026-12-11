@@ -6,9 +6,12 @@ improvising.
 
 ## What this is
 
-The web application of the DIT-UPM autograder: login with GitHub, the organizations and
-classrooms a teacher can manage, assignments (sync with Classroom 50, push watching, hidden tests,
-grading requests), jobs, pending scores and service status.
+The web application of the DIT-UPM autograder. Each teacher runs their own deployment, serving
+several GitHub organizations (one per subject, each with its own Classroom 50). The application
+logs in with the deployment's administrator secret, exchanged for a session cookie, and covers:
+the organizations and the state of their tokens, their classrooms, assignments (sync with
+Classroom 50, adding one by hand, push watching, hidden tests, grading requests), jobs, pending
+scores, the audit log and service status.
 
 Related repositories (all public, in the `DIT-UPM` organization):
 
@@ -31,18 +34,23 @@ enforced with `eslint-plugin-boundaries` (or an equivalent):
 domain  <-  application  <-  infrastructure, presentation  <-  app
 ```
 
-| Folder (`src/`) | What goes there |
-|---|---|
-| `domain/` | Types and pure logic. No React, no HTTP. |
-| `application/` | Use cases, depending on gateway interfaces (for example `AssignmentsGateway`). |
-| `infrastructure/` | HTTP client, API adapters implementing the gateways, session handling, API types generated from the back end's OpenAPI. |
-| `presentation/` | Pages, components, view models (hooks), routes. |
-| `i18n/locales/` | `en.json` (source of truth), `es.json`. |
-| `app/` | Composition root: providers, router, dependency wiring. |
+| Folder (`src/`)   | What goes there                                                                                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain/`         | Types and pure logic. No React, no HTTP.                                                                                                                                                            |
+| `application/`    | Use cases, depending on gateway interfaces (for example `AssignmentsGateway`).                                                                                                                      |
+| `infrastructure/` | HTTP client (the only code that calls `fetch`), API adapters implementing the gateways and mapping API shapes to domain types, API types generated from the back end's OpenAPI (`api/schema.d.ts`). |
+| `presentation/`   | Pages, components, view models (hooks), routes.                                                                                                                                                     |
+| `i18n/locales/`   | `en.json` (source of truth), `es.json`.                                                                                                                                                             |
+| `app/`            | Composition root: providers, router, dependency wiring.                                                                                                                                             |
 
 - Components never call `fetch` directly; they go through view models, use cases and gateways.
-- API types are generated from the back end's `/openapi.json` with `openapi-typescript`. When the
-  back end's API changes, regenerate them in the same pull request. CI checks they are current.
+- API types are generated with `openapi-typescript` from `api/openapi.json`, a snapshot of the
+  back end at the version in `api/BACKEND_VERSION`. To follow a new back-end version, change
+  `api/BACKEND_VERSION` and run `npm run api:update` in the same pull request. CI checks that the
+  snapshot matches that version and that the types match the snapshot.
+- The back end serves its routes at the root; the browser calls them under `/api`, and nginx (or
+  Vite in development) strips the prefix. Requests that change something send
+  `X-Requested-With: autograder`, which the back end requires with the session cookie.
 - The session is a server-side session in an `HttpOnly` cookie. Never store tokens in
   `localStorage`, `sessionStorage` or anything else the page's scripts can read.
 
@@ -50,8 +58,11 @@ domain  <-  application  <-  infrastructure, presentation  <-  app
 
 - English for code, identifiers, comments, docs and commit messages.
 - No literal UI strings in components: every visible string goes through an i18n key, enforced
-  with an ESLint rule. `en.json` is the reference; every other locale has the same keys (CI fails
-  if a locale has keys `en.json` lacks, and reports the ones it misses).
+  with an ESLint rule (`i18next/no-literal-string` on `src/presentation` and `src/app`). Route
+  paths live in `src/presentation/urls.ts`. `en.json` is the reference; every other locale has
+  the same keys, plural forms aside (`npm run check:locales`, run by CI).
+- Text the service writes in English (warnings, failure reasons, token errors) is shown as it is,
+  marked `lang="en"`.
 - The language selector remembers the choice in the browser; the browser language is the default.
 - Back-end errors arrive as `{"code", "message", "params"}`: translate by `code`, with the back
   end's English `message` as the fallback.
@@ -88,12 +99,26 @@ first line.
 
 ## Running
 
-(Available from Phase 5.)
+Node 24 (`.nvmrc`) and npm. In development Vite proxies `/api` to the back end at `BACKEND_URL`
+(default `http://localhost:8000`), which must run with `SESSION_COOKIE_SECURE=false` to log in
+over plain HTTP.
 
 ```bash
 npm ci
-npm run dev           # development server
-npm test              # unit tests
-npm run lint          # ESLint, including the i18n and layer rules
+npm run dev             # development server
+npm test                # unit tests (Vitest)
+npm run test:e2e        # Playwright smoke test of the production build (no back end needed)
+npm run lint            # ESLint, including the i18n and layer rules
+npm run typecheck
+npm run check:locales
+npm run format:check
 npm run build
+npm run api:update      # regenerate api/openapi.json and the types (needs Docker or $PYTHON)
+docker build -t autograder-front .
 ```
+
+All of these must pass before every commit. CI (`.github/workflows/ci.yml`) runs them on every
+pull request; `publish.yml` publishes `ghcr.io/dit-upm/autograder-front` on every push to `main`
+(`latest`, `sha-<commit>`) and on tags `v<version>` matching `package.json`: tag only with the
+maintainer's approval. In workflows, pin actions by commit SHA, start from `permissions: {}`, and
+never interpolate `${{ }}` expressions straight into `run:` scripts (pass them through `env:`).

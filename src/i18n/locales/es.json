@@ -1,0 +1,311 @@
+{
+  "app": {
+    "name": "Autograder"
+  },
+  "nav": {
+    "main": "Principal",
+    "breadcrumbs": "Estás en",
+    "organizations": "Organizaciones",
+    "jobs": "Trabajos",
+    "scores": "Notas",
+    "audit": "Registro de auditoría",
+    "status": "Estado"
+  },
+  "language": {
+    "label": "Idioma",
+    "names": {
+      "en": "English",
+      "es": "Español"
+    }
+  },
+  "common": {
+    "loading": "Cargando…",
+    "none": "–",
+    "unknown": "Desconocido",
+    "yes": "Sí",
+    "no": "No",
+    "save": "Guardar",
+    "points": "{{points}}/{{max}}",
+    "serviceWarnings": "El servicio avisa (en inglés):"
+  },
+  "session": {
+    "logout": "Cerrar sesión"
+  },
+  "login": {
+    "intro": "Introduce el secreto de administración de este despliegue. Se cambia por una sesión y no se guarda en el navegador.",
+    "secret": "Secreto de administración",
+    "submit": "Entrar"
+  },
+  "organizations": {
+    "title": "Organizaciones",
+    "intro": "Las organizaciones de GitHub que atiende este despliegue, una por asignatura, cada una con su Classroom 50 y su token.",
+    "checkTokens": "Volver a comprobar los tokens",
+    "reachable": "El token funciona",
+    "unreachable": "El token falla",
+    "notChecked": "Sin comprobar todavía",
+    "classrooms": "Clases",
+    "noClassrooms": "Su Classroom 50 no declara ninguna clase.",
+    "none": "Este despliegue no atiende ninguna organización."
+  },
+  "classroom": {
+    "title": "Clase {{classroom}}"
+  },
+  "assignments": {
+    "title": "Tareas que se corrigen aquí",
+    "none": "Todavía no hay tareas. Sincroniza con Classroom 50 o añade una a mano.",
+    "classroom": "Clase",
+    "assignment": "Tarea",
+    "template": "Plantilla",
+    "hiddenTests": "Tests ocultos",
+    "watch": "Vigilancia de pushes",
+    "warnings": "Avisos",
+    "settings": "Configuración",
+    "created": "Añadida",
+    "updated": "Último cambio",
+    "slug": "Tarea (su nombre en Classroom 50)",
+    "templateRepo": "Repositorio de la plantilla",
+    "templatePlaceholder": "organización/repositorio",
+    "ref": "Rama, tag o commit de la plantilla",
+    "publishRelease": "Publicar el resultado al estudiante como Release",
+    "saveScore": "Guardar la nota en Classroom 50",
+    "add": "Añadir tarea",
+    "addTitle": "Añadir una tarea a mano",
+    "addIntro": "Solo para tareas que la sincronización no puede traer. La tarea tiene que existir en el Classroom 50 de esta clase.",
+    "saved": "Guardado.",
+    "jobs": "Trabajos de corrección de esta tarea",
+    "removeTitle": "Dejar de corregir",
+    "removeIntro": "El servicio deja de corregir esta tarea. Sus trabajos y las notas ya guardadas se conservan.",
+    "remove": "Dejar de corregir esta tarea",
+    "confirmRemove": "¿Dejar de corregir {{assignment}}?"
+  },
+  "sync": {
+    "title": "Sincronizar con Classroom 50",
+    "introOrganization": "Trae las tareas declaradas en todas las clases de esta organización. Revisa primero los cambios y después aplícalos.",
+    "introClassroom": "Trae las tareas declaradas en la clase {{classroom}}. Revisa primero los cambios y después aplícalos.",
+    "removeMissing": "Dejar de corregir las tareas que Classroom 50 ya no declara",
+    "preview": "Ver los cambios",
+    "previewTitle": "Cambios (todavía no se ha aplicado nada)",
+    "apply_one": "Aplicar {{count}} cambio",
+    "apply_other": "Aplicar {{count}} cambios",
+    "apply_many": "Aplicar {{count}} cambios",
+    "done": "Sincronización aplicada.",
+    "nothing": "No hay nada que sincronizar.",
+    "action": "Cambio",
+    "details": "Detalles",
+    "actions": {
+      "added": "Añadida",
+      "updated": "Actualizada",
+      "unchanged": "Sin cambios",
+      "skipped": "Omitida",
+      "missing": "Ya no está declarada",
+      "removed": "Quitada"
+    }
+  },
+  "watch": {
+    "title": "Vigilancia de pushes",
+    "intro": "Si está activada, el servicio busca pushes nuevos cada cierto tiempo y corrige cada uno.",
+    "enabled": "Vigilar los pushes",
+    "interval": "Comprobar cada (segundos, de {{min}} a {{max}})",
+    "runNow": "Buscar pushes nuevos ahora",
+    "lastRound": "Última comprobación: {{when}}",
+    "saved": "Guardado.",
+    "ran_one": "{{count}} entrega en cola.",
+    "ran_other": "{{count}} entregas en cola.",
+    "ran_many": "{{count}} entregas en cola.",
+    "every": "Cada {{seconds}} s",
+    "off": "Desactivada"
+  },
+  "hiddenTests": {
+    "title": "Tests ocultos",
+    "intro": "Tests que los estudiantes no ven, como un array JSON en el formato de tests de Classroom 50 (tipos io, run y function). Sus entradas y salidas esperadas nunca llegan a los estudiantes.",
+    "label": "Tests ocultos (JSON)",
+    "summary_one": "Guardado: {{count}} test, {{points}} puntos.",
+    "summary_other": "Guardado: {{count}} tests, {{points}} puntos.",
+    "summary_many": "Guardado: {{count}} tests, {{points}} puntos.",
+    "valid_one": "Válido: {{count}} test, {{points}} puntos.",
+    "valid_other": "Válido: {{count}} tests, {{points}} puntos.",
+    "valid_many": "Válido: {{count}} tests, {{points}} puntos.",
+    "discard": "Descartar los cambios",
+    "remove": "Quitar todos los tests ocultos",
+    "confirmRemove": "¿Quitar todos los tests ocultos de esta tarea?",
+    "saved": "Tests ocultos guardados.",
+    "issues": {
+      "invalid_json": "No es un JSON válido: {{detail}}",
+      "not_an_array": "Los tests tienen que ser un array JSON.",
+      "not_an_object": "El test {{index}} no es un objeto.",
+      "no_name": "El test {{index}} no tiene nombre.",
+      "duplicate_name": "Hay dos tests llamados \"{{name}}\".",
+      "python_not_allowed": "\"{{name}}\": los tests ocultos no pueden ser de tipo python.",
+      "unknown_type": "\"{{name}}\": el tipo tiene que ser io, run o function.",
+      "no_run": "\"{{name}}\": falta run.",
+      "bad_points": "\"{{name}}\": points tiene que ser un número entero, 0 o más.",
+      "bad_timeout": "\"{{name}}\": timeout tiene que ser un número entero entre 0 y {{max}}.",
+      "bad_comparison": "\"{{name}}\": comparison tiene que ser included, exact o regex."
+    }
+  },
+  "grade": {
+    "title": "Corregir",
+    "who": "A quién",
+    "all": "A todos los estudiantes que aceptaron la tarea",
+    "some": "A algunos estudiantes",
+    "typeUsers": "Usuarios de GitHub (separados por comas, espacios o líneas)",
+    "loadStudents": "Elegir de la lista de estudiantes",
+    "pick": "Corregir",
+    "student": "Estudiante",
+    "lastPush": "Último push",
+    "noStudents": "Ningún estudiante ha aceptado la tarea todavía.",
+    "chosen_one": "{{count}} estudiante elegido.",
+    "chosen_other": "{{count}} estudiantes elegidos.",
+    "chosen_many": "{{count}} estudiantes elegidos.",
+    "until": "Último commit subido antes de (opcional)",
+    "untilHelp": "Vacío: el último commit subido.",
+    "force": "Corregir otra vez aunque ese commit ya esté corregido",
+    "submit": "Corregir",
+    "queued_one": "{{count}} trabajo en cola para {{students}} estudiantes.",
+    "queued_other": "{{count}} trabajos en cola para {{students}} estudiantes.",
+    "queued_many": "{{count}} trabajos en cola para {{students}} estudiantes.",
+    "alreadyQueued": "Ya estaban en cola: {{users}}.",
+    "seeJobs": "Ver los trabajos"
+  },
+  "jobs": {
+    "title": "Trabajos de corrección",
+    "jobTitle": "Trabajo de corrección",
+    "filters": "Filtros",
+    "filter": {
+      "organization": "Organización",
+      "classroom": "Clase",
+      "assignment": "Tarea",
+      "user": "Estudiante",
+      "status": "Estado",
+      "limit": "Como máximo",
+      "any": "Cualquiera",
+      "apply": "Filtrar"
+    },
+    "none": "No hay trabajos.",
+    "created": "Pedido",
+    "started": "Empezado",
+    "finished": "Terminado",
+    "student": "Estudiante",
+    "assignment": "Tarea",
+    "source": "Pedido por",
+    "statusLabel": "Estado",
+    "points": "Puntos",
+    "forced": "Forzado",
+    "until": "Commits anteriores a",
+    "outcome": "Resultado",
+    "commit": "Commit",
+    "late": "Fuera de plazo",
+    "release": "Release",
+    "openRelease": "Abrir la Release que ve el estudiante",
+    "error": "Error",
+    "tests": "Tests",
+    "test": "Test",
+    "passed": "Superado",
+    "reason": "Por qué falló",
+    "status": {
+      "queued": "En cola",
+      "grading": "Corrigiendo",
+      "done": "Terminado",
+      "error": "Error"
+    },
+    "sources": {
+      "api": "Un profesor",
+      "watch": "Vigilancia de pushes"
+    },
+    "outcomes": {
+      "graded": "Corregido",
+      "already_graded": "Ya estaba corregido"
+    }
+  },
+  "scores": {
+    "title": "Notas",
+    "intro": "Las notas se escriben en Classroom 50 por lotes. Estas esperan al próximo lote.",
+    "organization": "Organización",
+    "allOrganizations": "Todas",
+    "saveNow": "Escribir ahora las notas pendientes",
+    "pendingTitle": "Notas pendientes",
+    "none": "No hay notas pendientes.",
+    "where": "Tarea",
+    "student": "Estudiante",
+    "score": "Nota",
+    "gradedAt": "Corregida",
+    "queuedAt": "Esperando desde",
+    "savedTitle_one": "{{count}} nota escrita",
+    "savedTitle_other": "{{count}} notas escritas",
+    "savedTitle_many": "{{count}} notas escritas",
+    "result": "Resultado",
+    "results": {
+      "new": "Nueva",
+      "updated": "Actualizada",
+      "kept": "Conservada: la puso un profesor a mano"
+    }
+  },
+  "audit": {
+    "title": "Registro de auditoría",
+    "intro": "Acciones delicadas: cambios en los tests ocultos, correcciones forzadas y tareas que se dejan de corregir.",
+    "none": "No hay nada registrado.",
+    "when": "Cuándo",
+    "action": "Acción",
+    "where": "Dónde",
+    "details": "Detalles",
+    "actions": {
+      "assignment_removed": "Tarea que se deja de corregir",
+      "grading_forced": "Corrección forzada",
+      "hidden_tests_removed": "Tests ocultos quitados",
+      "hidden_tests_set": "Tests ocultos cambiados"
+    }
+  },
+  "status": {
+    "title": "Estado del servicio",
+    "states": {
+      "ok": "Funciona",
+      "degraded": "Degradado"
+    },
+    "database": "Base de datos",
+    "sandboxImage": "Imagen del sandbox",
+    "dockerUnreachable": "Docker no responde",
+    "organizations": "Organizaciones",
+    "organizationsFailing": "Organizaciones cuyo token falla",
+    "queued": "Trabajos en cola",
+    "grading": "Trabajos corrigiéndose",
+    "pendingScores": "Notas pendientes",
+    "watchedAssignments": "Tareas con vigilancia de pushes",
+    "version": "{{name}} {{version}}"
+  },
+  "notFound": {
+    "title": "Esta página no existe.",
+    "home": "Ir al inicio"
+  },
+  "errors": {
+    "unknown": "Algo ha fallado.",
+    "network_error": "No se puede contactar con el servicio. Comprueba la conexión y vuelve a intentarlo.",
+    "unexpected_response": "El servicio ha dado una respuesta inesperada (HTTP {{status}}).",
+    "unauthorized": "El secreto no es correcto o la sesión ha caducado. Vuelve a entrar.",
+    "too_many_attempts": "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {{retry_after}} segundos.",
+    "forbidden": "No tienes permiso para hacer esto.",
+    "not_found": "No encontrado.",
+    "method_not_allowed": "El servicio no permite esto.",
+    "http_error": "El servicio ha rechazado la petición: {{message}}",
+    "validation_error": "La petición no es válida.",
+    "invalid_request": "La petición no es válida: {{message}}",
+    "organization_not_found": "Este despliegue no atiende la organización {{organization}}.",
+    "assignment_not_configured": "Esta tarea no se corrige aquí.",
+    "classroom_not_found": "Classroom 50 no tiene la clase {{classroom}}.",
+    "declared_assignment_not_found": "Classroom 50 no declara la tarea {{assignment}} en {{classroom}}.",
+    "job_not_found": "Este trabajo no existe.",
+    "assignment_not_gradable": "Esta tarea no se puede corregir: {{message}}",
+    "invalid_tests": "Los tests no son válidos: {{message}}",
+    "hidden_test_name_clash": "Los tests visibles ya usan estos nombres: {{names}}.",
+    "template_unavailable": "No se ha podido leer la plantilla o sus tests: {{message}}",
+    "template_config_error": "La plantilla no tiene una configuración del corrector válida en {{file}}.",
+    "external_service_error": "Ha fallado {{service}}: {{message}}",
+    "scores_not_saved": "Algunas notas no se han podido escribir y siguen pendientes: {{message}}",
+    "grading_error": "La corrección ha fallado: {{message}}",
+    "submission_too_large": "El repositorio es demasiado grande para corregirlo.",
+    "sandbox_error": "Ha fallado el sandbox: {{message}}",
+    "empty_secret": "Introduce el secreto.",
+    "missing_fields": "Rellena la tarea y su plantilla.",
+    "invalid_interval": "El intervalo tiene que ser un número entero de segundos entre {{min}} y {{max}}.",
+    "no_students": "Elige al menos un estudiante."
+  }
+}
